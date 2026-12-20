@@ -26,7 +26,7 @@ setup()
 # 1. WCZYTANIE I KONTROLA STRUKTURY
 # =============================================================================
 header("1. Wczytanie danych")
-df = pd.read_csv(os.path.join(DATA_DIR, FILE_NAME))
+df = pd.read_csv(os.path.join(DATA_DIR, FILE_NAME), sep = ";")
 N0 = len(df)
 print("Wymiary:", df.shape)
 print(df.dtypes.value_counts())
