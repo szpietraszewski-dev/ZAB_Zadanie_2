@@ -7,13 +7,12 @@ Autor: Adam
 Wejście:  DATA_DIR/policydata_12.12.2026.csv
 Wyjście:  out/policydata_clean.csv  -> oczyszczony zbiór dla CAŁEGO zespołu
           out/cleaning_log.csv      -> reguły, liczba przypadków, decyzje
-          out/tabele/t01-t03, out/wykresy/w01-w02
+          out/tabele/t01-t03, out/wykresy/w01
 """
 import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import seaborn as sns
 
 
 import sys, pathlib
@@ -76,12 +75,6 @@ na = na.sort_values("n_brakow", ascending=False)
 print(na[na.n_brakow > 0] if na.n_brakow.sum() else "Brak jawnych braków danych.")
 save_tab(na, "t02_braki")
 
-if na.n_brakow.sum():
-    top = na[na.n_brakow > 0].head(30)
-    plt.figure(figsize=(8, max(3, 0.3 * len(top))))
-    sns.barplot(x=top.pct_brakow, y=top.index, color="steelblue")
-    plt.xlabel("% braków"); plt.title("Braki danych wg zmiennych")
-    save_fig("w01_braki")
 
 # Zmienne celu nie są imputowane
 df = df.dropna(subset=["nb_claim", "amt_claim", "duration"])
@@ -138,7 +131,7 @@ for t in (MILES_RATIO_LOW, MILES_RATIO_HIGH):
     plt.axvline(np.log10(t), color="red", ls="--")
 plt.xlabel("log10(przebieg zmierzony / przebieg oczekiwany)")
 plt.ylabel("liczba polis"); plt.title("Rozbieżność przebiegów")
-save_fig("w02_rozbieznosc_przebiegow")
+save_fig("w01_rozbieznosc_przebiegow")
 print("\nKwantyle stosunku przebiegów:\n", r.quantile([.01, .05, .5, .95, .99]).round(3))
 
 # =============================================================================

@@ -5,7 +5,7 @@ PUNKT 1 (cz. A), plik 2/2: analiza zmiennych klasycznych i profil portfela
 Autor: Adam
 
 Wejście:  out/policydata_clean.csv (wynik pliku 01_wczytanie_czyszczenie.py)
-Wyjście:  out/tabele/t04-t12, out/wykresy/w03-w08 -> rozdział 1.1 raportu
+Wyjście:  out/tabele/t04-t10, out/wykresy/w03-w08 -> rozdział 1.1 raportu
 """
 import os
 import numpy as np
@@ -53,7 +53,6 @@ terr_sum = pd.Series({
 })
 print("\nterritory\n", terr_sum)
 save_tab(terr_sum.to_frame("wartosc"), "t06_territory_podsumowanie")
-save_tab(terr.to_frame("n_polis"), "t07_territory_licznosci")
 
 # =============================================================================
 # 2. WYKRESY ROZKŁADÓW
@@ -65,10 +64,6 @@ for i, c in enumerate(["insured_age", "years_noclaims", "car_age"]):
     ax[0, i].set_title(c)
 save_fig("w03_rozklady_wiek_staz_auto")
 
-plt.figure(figsize=(7, 4))
-sns.histplot(df.duration, bins=50, color="steelblue")
-plt.title("Okres ekspozycji (dni)")
-save_fig("w04_duration")
 
 fig, ax = plt.subplots(1, 2, figsize=(12, 4))
 nb = df.nb_claim.value_counts().sort_index()
@@ -79,16 +74,10 @@ if len(pos):
     sns.histplot(np.log10(pos), bins=50, ax=ax[1], color="indianred")
     ax[1].set_xlabel("log10(amt_claim)")
     ax[1].set_title("Wartość szkód > 0 (skala log)")
-save_fig("w05_szkodowosc")
+save_fig("w04_szkodowosc")
 
 q_amt = pos.quantile([.5, .9, .95, .99]).rename("amt_claim_dla_szkod>0").round(0)
 print(q_amt)
-save_tab(q_amt.to_frame(), "t08_kwantyle_szkod")
-
-fig, ax = plt.subplots(1, 2, figsize=(12, 4))
-sns.countplot(x="car_use", data=df, ax=ax[0], color="steelblue")
-sns.countplot(x="region", data=df, ax=ax[1], color="steelblue")
-save_fig("w06_car_use_region")
 
 # =============================================================================
 # 3. PROFIL SZKODOWOŚCI PORTFELA
@@ -107,7 +96,7 @@ def risk_profile(g):
 
 portfel = risk_profile(df).round(4)
 print("Cały portfel:\n", portfel)
-save_tab(portfel.to_frame("wartosc"), "t09_portfel")
+save_tab(portfel.to_frame("wartosc"), "t07_portfel")
 
 df["wiek_kat"] = pd.cut(df.insured_age, [0, 25, 35, 45, 55, 65, 200],
                         labels=["<=25", "26-35", "36-45", "46-55", "56-65", "65+"])
@@ -119,13 +108,13 @@ df["staz_kat"] = pd.cut(df.years_noclaims, [-1, 0, 5, 15, 30, np.inf],
 for i, grp in enumerate(["car_use", "region", "wiek_kat", "auto_kat", "staz_kat"]):
     prof = df.groupby(grp, observed=True).apply(risk_profile).round(4)
     print(f"\n{grp}\n", prof)
-    save_tab(prof, f"t10_{i}_profil_{grp}")
+    save_tab(prof, f"t08_{i}_profil_{grp}")
     fig, ax = plt.subplots(1, 2, figsize=(11, 3.8))
     for a, m in zip(ax, ["czestosc", "skladka_czysta"]):
         b = a.bar(prof.index.astype(str), prof[m], color="steelblue")
         a.bar_label(b, labels=[f"n={int(v)}" for v in prof.n_polis], fontsize=7)
         a.set_title(f"{m} wg {grp}")
-    save_fig(f"w07_{i}_profil_{grp}")
+    save_fig(f"w05_{i}_profil_{grp}")
 
 # =============================================================================
 # 4. TESTY ZALEŻNOŚCI I KORELACJE
@@ -155,13 +144,13 @@ for c in ["car_use", "region"]:
     testy.append({"test": f"Kruskal-Wallis: insured_age wg {c}", "statystyka": h, "p": p})
 testy = pd.DataFrame(testy).round(4)
 print(testy)
-save_tab(testy, "t11_testy_zaleznosci")
+save_tab(testy, "t09_testy_zaleznosci")
 
 corr = df[CLASSIC_NUM].corr(method="spearman").round(2)
-save_tab(corr, "t12_korelacje_spearman")
+save_tab(corr, "t10_korelacje_spearman")
 plt.figure(figsize=(7, 6))
 sns.heatmap(corr, annot=True, cmap="RdBu_r", vmin=-1, vmax=1, fmt=".2f")
 plt.title("Korelacje Spearmana - zmienne klasyczne")
-save_fig("w08_korelacje")
+save_fig("w06_korelacje")
 
 print("\nGotowe: tabele w", TAB_DIR, "| wykresy w", FIG_DIR)
