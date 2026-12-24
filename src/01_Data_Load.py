@@ -4,10 +4,10 @@ Praca zaliczeniowa nr 2 (229090) - Modele segmentacyjne
 PUNKT 1 (cz. A), plik 1/2: wczytanie danych i czyszczenie
 Autor: Adam
 
-Wejście:  DATA_DIR/policydata_12.12.2026.csv
+Wejście:  DATA_DIR/policydata_13.12.2026.csv
 Wyjście:  out/policydata_clean.csv  -> oczyszczony zbiór dla CAŁEGO zespołu
-          out/cleaning_log.csv      -> reguły, liczba przypadków, decyzje
-          out/tabele/t01-t03, out/wykresy/w01
+          out/tabele/t01-t03        -> t03 = log czyszczenia (reguła, n, %, decyzja)
+          out/wykresy/w01
 """
 import os
 import numpy as np
@@ -140,35 +140,37 @@ print("\nKwantyle stosunku przebiegów:\n", r.quantile([.01, .05, .5, .95, .99])
 header("5. Czyszczenie")
 exp_before = (df.duration / 365).sum()
 
-# --- USUWAMY: wartości niemożliwe ---
-usun = (F["Q1_duration_poza_zakresem"]        # ekspozycja <= 0 lub > 366 dni
-        | F["Q2a_wiek_ponizej_prawa_jazdy"]   # kierowca poniżej 16 lat
-        | F["Q5_niespojne_szkody"]            # szkody bez kwoty lub kwota bez szkód
-        | F["Q6_bledy_techniczne_szkod"])     # ujemne / ułamkowe szkody
-df = df.loc[~usun].copy()
-F = F.loc[df.index]
+# --- USUWAMY: wartości niemożliwe oraz anomalie (decyzja zespołu: bez flag) ---
+REGULY_USUN = ["Q1_duration_poza_zakresem", "Q2a_wiek_ponizej_prawa_jazdy",
+               "Q2b_wiek_powyzej_MAX_AGE", "Q3_car_age_ujemny",
+               "Q4_staz_wiekszy_niz_mozliwy", "Q5_niespojne_szkody",
+               "Q6_bledy_techniczne_szkod", "Q7_zerowy_przebieg_telematyczny",
+               "Q8_zerowy_przebieg_deklarowany", "Q9_rozbieznosc_przebiegow",
+               "Q11a_suma_dni_tyg_rozna_od_1", "Q11b_wkday_plus_wkend_rozne_od_1",
+               "Q13_dni_jazdy_wiecej_niz_ekspozycja"]
+REGULY_USUN = [q for q in REGULY_USUN if q in F]      # Q11a/b tworzone warunkowo
+usun = F[REGULY_USUN].any(axis=1)
 
-# --- KORYGUJEMY: wartości, które da się logicznie naprawić ---
-df["years_noclaims"] = np.minimum(df.years_noclaims,
-                                  (df.insured_age - MIN_DRIVING_AGE).clip(lower=0))
+# Ile wierszy usuwa KAŻDA reguła jako jedyna (pokazuje, które reguły najbardziej "kosztują")
+tylko_ta = {q: (F[q] & (F[REGULY_USUN].sum(axis=1) == 1)).sum() for q in REGULY_USUN}
+print("Wiersze usuwane wyłącznie przez daną regułę:\n", pd.Series(tylko_ta))
+
+df = df.loc[~usun].copy()
+
+# --- KORYGUJEMY: drobne przekroczenia zakresów w zmiennych telematycznych ---
 df["annual_pct_driven"] = df.annual_pct_driven.clip(0, 1)
 df["avgdays_week"] = df.avgdays_week.clip(0, 7)
-
-# --- ZOSTAWIAMY Z FLAGĄ: wartości rzadkie, ale możliwe ---
-for q in ["Q2b_wiek_powyzej_MAX_AGE", "Q3_car_age_ujemny", "Q4_staz_wiekszy_niz_mozliwy",
-          "Q7_zerowy_przebieg_telematyczny", "Q8_zerowy_przebieg_deklarowany",
-          "Q9_rozbieznosc_przebiegow", "Q11a_suma_dni_tyg_rozna_od_1",
-          "Q11b_wkday_plus_wkend_rozne_od_1", "Q13_dni_jazdy_wiecej_niz_ekspozycja"]:
-    if q in F:
-        df["flag_" + q.split("_")[0]] = F[q].astype(int)
 
 df["exposure"] = df.duration / 365
 df["has_claim"] = (df.nb_claim > 0).astype(int)
 
 print(f"Usunięto {usun.sum()} wierszy ({usun.mean():.2%}), "
       f"utracona ekspozycja: {1 - df.exposure.sum() / exp_before:.2%}")
-save_tab(quasi, "t03_quasi_braki")      # tabela do raportu: reguła, n, %
-
+# Log czyszczenia: reguła, liczba przypadków, %, podjęta decyzja
+quasi["decyzja"] = np.where(quasi.index.isin(REGULY_USUN), "usunięto",
+                            "skorygowano (clip)")        # Q10 i Q12
+print(quasi)
+save_tab(quasi, "t03_quasi_braki")      # tabela do raportu: reguła, n, %, decyzja
 # =============================================================================
 # 6. EKSPORT DLA ZESPOŁU
 # =============================================================================
